@@ -1,0 +1,31 @@
+{
+  "release": "d62-1211",
+  "model_class": "SolsticeGenerator",
+  "constructor": {
+    "text_dim": 2304,
+    "pool_dim": 2304,
+    "text_tokens": 64,
+    "text_norm": true,
+    "cond_dim": 384,
+    "outer_blocks": 4,
+    "core_blocks": 8,
+    "outer_dim": 384,
+    "core_dim": 384,
+    "outer_heads": 6,
+    "core_heads": 6,
+    "outer_hidden": 1152,
+    "core_hidden": 1024,
+    "stem": 128,
+    "channels": 4,
+    "phase_up": false,
+    "ada_rank": 0,
+    "guidance": false,
+    "pred": "x0",
+    "self_cond": true,
+    "pix_blocks": 2,
+    "core_loops": 3,
+    "pix_heads": 4,
+    "pix_hidden": 384,
+    "dec_loops": 2
+  }
+}
