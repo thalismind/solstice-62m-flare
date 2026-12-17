@@ -1,4 +1,4 @@
-# Solstice 62M Fast
+# Solstice 62M Flare
 
 A faster sampler for the [Solstice 62M](https://huggingface.co/ThalisAI/solstice-62m-pixel-art) Turbo and Guidance
 models on NVIDIA Blackwell and newer cards. It loads the released Safetensors files as they are; there is nothing to
@@ -12,7 +12,7 @@ pack do not use it yet.
 One sprite, sampler only (the text encoder is not included), RTX 5090, bf16, measured 2026-12-16 on an idle card with
 the research version of this code:
 
-| Model | `--cuda-graph` batch 1 | Fast batch 1 | `--cuda-graph` batch 64 | Fast batch 64 |
+| Model | `--cuda-graph` batch 1 | Flare batch 1 | `--cuda-graph` batch 64 | Flare batch 64 |
 |---|---|---|---|---|
 | Turbo 2-step | 16.6 ms | **4.1 ms** | 1.39 ms per sprite | **0.51 ms** |
 | Turbo 5-step | 41.6 ms | **9.6 ms** | 3.49 ms | **1.27 ms** |
@@ -40,9 +40,9 @@ engine removes most of the kernels:
 ## What you give up
 
 The sprites are not bit-identical to eager PyTorch. The maths is the same; the rounding is not (the kernels round to
-bf16 less often than the module chains do). Measured with `solstice_fast.check` on an RTX PRO 5000, 16 prompts:
+bf16 less often than the module chains do). Measured with `solstice_flare.check` on an RTX PRO 5000, 16 prompts:
 
-| Model | Fast vs eager bf16: pixels over 8 levels apart | Eager bf16 vs eager fp32, for scale |
+| Model | Flare vs eager bf16: pixels over 8 levels apart | Eager bf16 vs eager fp32, for scale |
 |---|---|---|
 | Turbo 2-step | 0.61% | 1.28% |
 | Turbo 5-step | 0.34% | 0.53% |
@@ -66,14 +66,14 @@ Not covered:
 Linux, PyTorch 2.7 or newer with CUDA (Triton ships with it).
 
 ```sh
-pip install git+https://github.com/thalismind/solstice-62m-fast
+pip install git+https://github.com/thalismind/solstice-62m-flare
 ```
 
 ## Use
 
 ```python
 import torch
-from solstice_fast import Engine, seeded_noise
+from solstice_flare import Engine, seeded_noise
 
 engine = Engine.from_checkpoint("pytorch/d62-1211/student-5-step.safetensors")
 
@@ -91,7 +91,7 @@ times=[...])` takes any decreasing list of times that ends at 0.
 ## Check your card
 
 ```sh
-python -m solstice_fast.check student-5-step.safetensors
+python -m solstice_flare.check student-5-step.safetensors
 ```
 
 compares every kernel with the same operation in plain PyTorch, a graph replay with the same engine run eagerly, and

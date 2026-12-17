@@ -1,6 +1,6 @@
 """Check the engine on this card: every Triton kernel against plain PyTorch ops, then the sampler against eager bf16.
 
-    python -m solstice_fast.check student-5-step.safetensors [--conditions cond.pt] [--batch 16]
+    python -m solstice_flare.check student-5-step.safetensors [--conditions cond.pt] [--batch 16]
 
 Without --conditions the text inputs are random numbers, which is enough to compare arithmetic but says nothing about
 sprites. A conditions file holds real text-encoder outputs: {"tokens" [P, T, D], "mask" [P, T], "pool" [P, D]}.

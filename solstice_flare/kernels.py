@@ -11,7 +11,7 @@ matrix products. These kernels replace the chains in between:
     gn_silu      silu(group_norm(x) [* scale + shift])    conv stem and head, channels-last
 
 Each rounds to bf16 where the PyTorch modules do under autocast, so results match the modules to one bf16 step
-(the sums run in a different order). `python -m solstice_fast.check` measures that on your card.
+(the sums run in a different order). `python -m solstice_flare.check` measures that on your card.
 """
 import torch
 import triton

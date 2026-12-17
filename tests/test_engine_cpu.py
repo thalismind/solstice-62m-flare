@@ -1,6 +1,6 @@
 """CPU checks of the engine's plumbing: with the plain PyTorch kernels and fp32 it must reproduce the model.
 
-The Triton kernels need a GPU; `python -m solstice_fast.check` compares them with these reference ops on the card.
+The Triton kernels need a GPU; `python -m solstice_flare.check` compares them with these reference ops on the card.
 """
 import json
 import os
@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 import torch
 
-from solstice_fast import Engine, eager_sample, load, unsupported
-from solstice_fast.engine import CONFIGS, schedule
-from solstice_fast.model import SolsticeGenerator
+from solstice_flare import Engine, eager_sample, load, unsupported
+from solstice_flare.engine import CONFIGS, schedule
+from solstice_flare.model import SolsticeGenerator
 
 
 def random_model(seed=0, **override):

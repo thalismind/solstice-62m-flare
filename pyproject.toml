@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "solstice-fast"
+name = "solstice-flare"
 version = "0.1.0.dev0"
 description = "Fused Triton kernels and CUDA graphs for the Solstice 62M pixel-art Turbo models on NVIDIA Blackwell and newer cards."
 readme = "README.md"
@@ -19,10 +19,10 @@ test = ["pytest"]
 Model = "https://huggingface.co/ThalisAI/solstice-62m-pixel-art"
 
 [tool.setuptools]
-packages = ["solstice_fast"]
+packages = ["solstice_flare"]
 
 [tool.setuptools.package-data]
-solstice_fast = ["configs/*.json"]
+solstice_flare = ["configs/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
