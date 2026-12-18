@@ -6,8 +6,8 @@ A faster sampler for the [Solstice 62M](https://huggingface.co/ThalisAI/solstice
 Turbo and Guidance models on NVIDIA Blackwell and newer cards. It loads the released Safetensors files as they are; there is nothing to
 convert, export or build per card.
 
-**Status: pre-release (0.1.0.dev0).** The engine and its checks pass on seven Blackwell cards (compute capability 10.0, 10.3 and 12.0). `generate.py` and the ComfyUI node
-pack do not use it yet.
+**Status: pre-release (0.1.0.dev0).** The engine and its checks pass on seven Blackwell cards (compute capability
+10.0, 10.3 and 12.0). `generate.py` and the ComfyUI node pack do not use it yet.
 
 ## How fast
 
@@ -95,15 +95,36 @@ pip install git+https://github.com/thalismind/solstice-62m-flare
 
 ## Use
 
+The engine takes the text encoder's outputs; the encoder itself comes from the model repository's `generate.py`
+(clone [ThalisAI/solstice-62m-pixel-art](https://huggingface.co/ThalisAI/solstice-62m-pixel-art) and run from its
+folder, or put it on `sys.path`):
+
 ```python
 import torch
+from generate import TEXT_ENCODER, TextEncoder          # from the model repository
 from solstice_flare import Engine, seeded_noise
 
+encoder = TextEncoder(TEXT_ENCODER, torch.device("cuda"))
 engine = Engine.from_checkpoint("pytorch/d62-1211/student-5-step.safetensors")
 
-# tokens [B, 64, 2304], mask [B, 64], pool [B, 2304]: the text encoder's outputs, one row per sprite
-x = engine.sample(seeded_noise(seed=0, batch=tokens.shape[0]), tokens, mask, pool, guidance=4.0)
-rgba = ((x.clamp(-1, 1) + 1) * 127.5).round().byte()      # [B, 4, 32, 32]
+(tokens, mask, pool), _ = encoder.encode("red potion bottle")      # [1, 64, 2304], [1, 64], [1, 2304]
+batch = 16                                                         # 16 sprites of one prompt, seeds 0..15
+tokens, mask, pool = (t.expand(batch, *t.shape[1:]) for t in (tokens, mask, pool))
+x = engine.sample(seeded_noise(seed=0, batch=batch), tokens, mask, pool, guidance=4.0)
+rgba = ((x.clamp(-1, 1) + 1) * 127.5).round().byte()               # [B, 4, 32, 32]
+```
+
+Rows can hold different prompts: stack each prompt's `tokens`, `mask` and `pool` along the first dimension.
+
+LoRAs are merged into the model before the engine is built (the engine casts and packs the weights once):
+
+```python
+from generate import merge_lora
+from solstice_flare import Engine, load
+
+model, steps = load("pytorch/d62-1211/student-5-step.safetensors")
+merge_lora(model, "gold.safetensors", 0.7)
+engine = Engine(model, steps=steps)
 ```
 
 The first call for a batch size compiles the kernels (cached on disk afterwards) and captures a graph.
@@ -146,8 +167,8 @@ image to image, palettes).
 - **Engine against eager bf16.** Share of pixels with a channel more than 8 levels apart (bound 3%) and opaque/clear
   changes per sprite.
 
-Cards checked so far: RTX 5090 (research version, timings above) and RTX PRO 5000 Blackwell (this version, all five
-models within bounds, not timed).
+Cards checked so far, all within bounds: RTX PRO 4000, 4500, 5000 and 6000 Blackwell, RTX 5090, B200 and B300
+(the 5-step model; all five models on the RTX PRO 5000).
 
 ## Tests
 
