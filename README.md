@@ -24,6 +24,16 @@ One sprite (batch 1):
 | Turbo 20-step | 50.0 ms | 44.8 ms | 51.3 ms | 38.5 ms | 37.6 ms | 39.2 ms | 38.0 ms | 163.7 ms |
 | Guidance 40-step | 99.5 ms | 89.3 ms | 102.5 ms | 76.8 ms | 74.8 ms | | 75.5 ms | 327.3 ms |
 
+A batch of 64 sprites, whole batch (`--cuda-graph` on the same card in brackets):
+
+| Model | RTX PRO 4000 | RTX PRO 4500 | RTX PRO 5000 | RTX 5090 | RTX PRO 6000 | B200 | B300 |
+|---|---|---|---|---|---|---|---|
+| Turbo 2-step | 85 ms (258) | 57 ms (175) | 40 ms (128) | 32 ms (86) | 25 ms (75) | 16 ms (66) | 15.5 ms (64) |
+| Turbo 5-step | 207 ms (647) | 142 ms (445) | 100 ms (322) | 79 ms (217) | 62 ms (181) | 39 ms (164) | 37.5 ms (159) |
+| Turbo 10-step | 412 ms (1,300) | 283 ms (897) | 201 ms (648) | 158 ms (437) | | | |
+| Turbo 20-step | 820 ms (2,596) | 565 ms (1,795) | 401 ms (1,302) | 315 ms (874) | 245 ms (726) | 153 ms (655) | 148 ms (636) |
+| Guidance 40-step | 1,638 ms (5,194) | 1,128 ms (3,589) | 804 ms (2,610) | 630 ms (1,748) | 490 ms (1,452) | | 295 ms (1,272) |
+
 Most sprites per second (at the best batch size: 64 on the RTX cards, 4096 on the B200 and B300):
 
 | Model | RTX PRO 4000 | RTX PRO 4500 | RTX PRO 5000 | RTX 5090 | RTX PRO 6000 | B200 | B300 | `--cuda-graph` on a 5090 |
