@@ -2,8 +2,8 @@
 
 # Solstice 62M Flare
 
-A faster sampler for the [Solstice 62M](https://huggingface.co/ThalisAI/solstice-62m-pixel-art) Turbo and Guidance
-models on NVIDIA Blackwell and newer cards. It loads the released Safetensors files as they are; there is nothing to
+A faster sampler for the [Solstice 62M](https://huggingface.co/ThalisAI/solstice-62m-pixel-art) beta (release d62-1211)
+Turbo and Guidance models on NVIDIA Blackwell and newer cards. It loads the released Safetensors files as they are; there is nothing to
 convert, export or build per card.
 
 **Status: pre-release (0.1.0.dev0).** The engine and its checks run on two cards. `generate.py` and the ComfyUI node
@@ -59,7 +59,7 @@ Not covered:
 
 - The Regular model (classifier-free guidance pairs, self-conditioning, Heun steps). The engine refuses it.
 - Reference pictures (the self-conditioning input is fixed at zeros).
-- Releases before d62-1211.
+- The alpha releases before the d62-1211 beta (s80-1201, r80-1202 and l62-1204).
 - Cards older than Blackwell (compute capability below 10.0), Windows, CPUs. Use `--cuda-graph` there.
 - Changing a LoRA's strength without rebuilding: merge LoRAs into the model first, then build the engine.
 
