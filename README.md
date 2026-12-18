@@ -6,25 +6,37 @@ A faster sampler for the [Solstice 62M](https://huggingface.co/ThalisAI/solstice
 Turbo and Guidance models on NVIDIA Blackwell and newer cards. It loads the released Safetensors files as they are; there is nothing to
 convert, export or build per card.
 
-**Status: pre-release (0.1.0.dev0).** The engine and its checks run on two cards. `generate.py` and the ComfyUI node
+**Status: pre-release (0.1.0.dev0).** The engine and its checks pass on seven Blackwell cards (compute capability 10.0, 10.3 and 12.0). `generate.py` and the ComfyUI node
 pack do not use it yet.
 
 ## How fast
 
-One sprite, sampler only (the text encoder is not included), RTX 5090, bf16, measured 2026-12-16 on an idle card with
-the research version of this code:
+Sampler only (the text encoder is not included), bf16, measured 2026-12-18 on idle cards with
+`python -m solstice_flare.bench`. `--cuda-graph` is the fastest path in the model repository's `generate.py` (the
+model's forward in a CUDA graph per step).
 
-| Model | `--cuda-graph` batch 1 | Flare batch 1 | `--cuda-graph` batch 64 | Flare batch 64 |
-|---|---|---|---|---|
-| Turbo 2-step | 16.6 ms | **4.1 ms** | 1.39 ms per sprite | **0.51 ms** |
-| Turbo 5-step | 41.6 ms | **9.6 ms** | 3.49 ms | **1.27 ms** |
-| Turbo 10-step | 82.9 ms | **18.8 ms** | 6.97 ms | **2.51 ms** |
-| Turbo 20-step | 166.3 ms | **37.5 ms** | 13.97 ms | **5.02 ms** |
-| Guidance 40-step | 332.4 ms | **75.2 ms** | 27.94 ms | **10.04 ms** |
+One sprite (batch 1):
 
-`--cuda-graph` is the fastest path in the model repository's `generate.py`. This package has not been timed since it
-was reorganised (each step now computes its own modulations, a few more small kernels); new timings will replace this
-table before a release.
+| Model | RTX PRO 4000 | RTX PRO 4500 | RTX PRO 5000 | RTX 5090 | RTX PRO 6000 | B200 | B300 | `--cuda-graph` on a 5090 |
+|---|---|---|---|---|---|---|---|---|
+| Turbo 2-step | 5.2 ms | 4.7 ms | 5.4 ms | 4.1 ms | 4.2 ms | 4.2 ms | 4.0 ms | 16.3 ms |
+| Turbo 5-step | 12.7 ms | 11.4 ms | 13.0 ms | 9.8 ms | 9.6 ms | 10.1 ms | 9.7 ms | 40.9 ms |
+| Turbo 20-step | 50.0 ms | 44.8 ms | 51.3 ms | 38.5 ms | 37.6 ms | 39.2 ms | 38.0 ms | 163.7 ms |
+| Guidance 40-step | 99.5 ms | 89.3 ms | 102.5 ms | 76.8 ms | 74.8 ms | | 75.5 ms | 327.3 ms |
+
+Most sprites per second (at the best batch size: 64 on the RTX cards, 4096 on the B200 and B300):
+
+| Model | RTX PRO 4000 | RTX PRO 4500 | RTX PRO 5000 | RTX 5090 | RTX PRO 6000 | B200 | B300 | `--cuda-graph` on a 5090 |
+|---|---|---|---|---|---|---|---|---|
+| Turbo 2-step | 750 | 1,124 | 1,594 | 2,010 | 2,519 | 4,649 | 4,896 | 745 |
+| Turbo 5-step | 309 | 450 | 638 | 808 | 1,032 | 1,918 | 2,021 | 295 |
+| Turbo 20-step | 78 | 113 | 160 | 203 | 262 | 486 | 514 | 73 |
+
+Flare is 2.7 to 4.1 times faster than `--cuda-graph` at every batch size on every card measured. One sprite takes
+about the same time on any of these cards: at batch 1 the sampler waits on a chain of small kernels, not on the
+card's size. The RTX cards are fastest per sprite around batch 64; the B200 and B300 keep gaining up to about 4096.
+The first use of a batch size compiles the kernels (cached on disk afterwards) and captures a graph: well under a
+second for small batches.
 
 ## What it does
 
@@ -100,6 +112,19 @@ compares every kernel with the same operation in plain PyTorch, a graph replay w
 finished sprites with eager bf16, and exits non-zero if anything is out of bound. Add `--conditions file.pt` (real
 text-encoder outputs: `tokens`, `mask`, `pool`) for sprite numbers that mean something; without it the text inputs
 are random.
+
+## Time your card
+
+```sh
+python -m solstice_flare.bench student-5-step.safetensors --conditions cond.pt --batches 1 64 256 1024 --json out.json
+```
+
+times the per-step CUDA graph (`--cuda-graph`), `Engine.call` and `Engine.sample` at each batch size, with the
+first use and graph memory, and refuses to run while anything else is using the card. `scripts/pod_bench.sh` sets up
+a fresh Linux GPU machine (uv, PyTorch, the models from Hugging Face), runs the check and the bench;
+`scripts/compile_results.py` turns several cards' JSON into one table with sprites per dollar. `scripts/sheets.py`
+and `scripts/parity.py` draw contact sheets and compare with the release `generate.py` sampler (text to image,
+image to image, palettes).
 
 ### What the check prints
 

@@ -19,7 +19,7 @@ import triton.language as tl
 
 @triton.jit
 def _rms_affine(x_ptr, a_ptr, b_ptr, y_ptr, rows_per_a, D, eps, HAS_B: tl.constexpr, BLOCK: tl.constexpr):
-    row = tl.program_id(0)
+    row = tl.program_id(0).to(tl.int64)      # int64: row * width passes 2**31 at large batches
     off = tl.arange(0, BLOCK)
     m = off < D
     dt = x_ptr.dtype.element_ty
@@ -48,7 +48,7 @@ def rms_affine(x, a, b=None, eps=1e-6, out_dtype=None):
 
 @triton.jit
 def _swiglu(h_ptr, y_ptr, HID, BLOCK: tl.constexpr):
-    row = tl.program_id(0)
+    row = tl.program_id(0).to(tl.int64)      # int64: row * width passes 2**31 at large batches
     off = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
     m = off < HID
     dt = h_ptr.dtype.element_ty
@@ -69,13 +69,16 @@ def swiglu(h):
 @triton.jit
 def _attn(q_ptr, k_ptr, v_ptr, m_ptr, w_ptr, o_ptr, N, T, H, scale, eps, HAS_MASK: tl.constexpr, Q_RAW: tl.constexpr,
           BQ: tl.constexpr, BK: tl.constexpr, HD: tl.constexpr):
-    """Scaled dot-product attention, one program per (query block, sample x head), keys in blocks with a running
+    """Scaled dot-product attention, one program per (sample x head, query block), keys in blocks with a running
     softmax. k, v: [B, H, T, HD]. q: [B, H, N, HD] ready to use, or with Q_RAW the query Linear's output [B, N, H * HD],
     RMS-normed and weighted here. Output in [B, N, H * HD], the layout the projection wants."""
-    bh = tl.program_id(1)
+    # one grid axis (the second is capped at 65535, below sprites x heads at large batches), query block fastest
+    pid = tl.program_id(0).to(tl.int64)      # int64: offsets pass 2**31 at large batches
+    nq = tl.cdiv(N, BQ)
+    bh = pid // nq
     b = bh // H
     h = bh % H
-    qi = tl.program_id(0) * BQ + tl.arange(0, BQ)
+    qi = ((pid % nq) * BQ).to(tl.int32) + tl.arange(0, BQ)   # int32 like the key offsets; b carries the int64
     qm = qi < N
     d = tl.arange(0, HD)
     dt = q_ptr.dtype.element_ty
@@ -115,7 +118,7 @@ def attn(q, k, v, mask=None, q_weight=None, eps=1e-6):
     B, H, T, hd = k.shape
     N = q.shape[2] if q_weight is None else q.shape[1]
     o = torch.empty((B, N, H * hd), device=k.device, dtype=k.dtype)
-    _attn[(triton.cdiv(N, 64), B * H)](q, k, v, q if mask is None else mask, q if q_weight is None else q_weight, o, N, T, H,
+    _attn[(triton.cdiv(N, 64) * B * H,)](q, k, v, q if mask is None else mask, q if q_weight is None else q_weight, o, N, T, H,
                                        hd ** -0.5, eps, HAS_MASK=mask is not None, Q_RAW=q_weight is not None,
                                        BQ=64, BK=64, HD=hd)
     return o
@@ -125,7 +128,7 @@ def attn(q, k, v, mask=None, q_weight=None, eps=1e-6):
 def _res_norm(x_ptr, g_ptr, y_ptr, a_ptr, b_ptr, xn_ptr, h_ptr, rows_per_g, rows_per_a, D, eps, G_SCALAR: tl.constexpr,
               HAS_B: tl.constexpr, BLOCK: tl.constexpr):
     """xn = x + g * y (the gated residual), h = rmsnorm(xn) * a (+ b) (the next sublayer's input), in one pass."""
-    row = tl.program_id(0)
+    row = tl.program_id(0).to(tl.int64)      # int64: row * width passes 2**31 at large batches
     off = tl.arange(0, BLOCK)
     m = off < D
     xdt = xn_ptr.dtype.element_ty
@@ -174,10 +177,13 @@ def _self_attn(qkv_ptr, qw_ptr, kw_ptr, cr_ptr, sr_ptr, cc_ptr, sc_ptr, o_ptr, N
     """Self-attention from the qkv Linear's output [B, N, 3, H, HD] to [B, N, H * HD] in one kernel: QK norm,
     2-D rotary embedding and attention with a running softmax over key blocks. Each program prepares the keys it
     reads; that is a small share of the dot products it then does with them."""
-    bh = tl.program_id(1)
+    # one grid axis (the second is capped at 65535, below sprites x heads at large batches), query block fastest
+    pid = tl.program_id(0).to(tl.int64)      # int64: offsets pass 2**31 at large batches
+    nq = tl.cdiv(N, BQ)
+    bh = pid // nq
     b = bh // H
     h = bh % H
-    qi = tl.program_id(0) * BQ + tl.arange(0, BQ)
+    qi = ((pid % nq) * BQ).to(tl.int32) + tl.arange(0, BQ)   # int32 like the key offsets; b carries the int64
     qm = qi < N
     d = tl.arange(0, HD)
     dt = qkv_ptr.dtype.element_ty
@@ -229,7 +235,7 @@ def self_attn(qkv, sa, rope):
     B, N, _ = qkv.shape
     H, hd = sa.heads, sa.hd
     o = torch.empty((B, N, H * hd), device=qkv.device, dtype=qkv.dtype)
-    _self_attn[(triton.cdiv(N, 64), B * H)](qkv, sa.q_norm.weight, sa.k_norm.weight, rope.cos_row, rope.sin_row, rope.cos_col,
+    _self_attn[(triton.cdiv(N, 64) * B * H,)](qkv, sa.q_norm.weight, sa.k_norm.weight, rope.cos_row, rope.sin_row, rope.cos_col,
                                             rope.sin_col, o, N, H, hd ** -0.5, sa.q_norm.eps, BQ=64, BK=64, HD=hd, PAIR=hd // 4,
                                             num_stages=1)      # 3 stages need 213 KB of shared memory; the limit is 101
     return o
@@ -238,7 +244,7 @@ def self_attn(qkv, sa, rope):
 def _gn_silu(x_ptr, w_ptr, b_ptr, sc_ptr, sh_ptr, y_ptr, HW, C, eps, HAS_MOD: tl.constexpr, CG: tl.constexpr, PB: tl.constexpr):
     """silu(group_norm(x) [* sc + sh]) on channels-last x [B, HW, C]: one program per (sample, group), three passes
     over its HW x CG values (mean, variance, write). f32 maths, rounded once at the store, as the modules under autocast."""
-    b = tl.program_id(0)
+    b = tl.program_id(0).to(tl.int64)        # int64: b * HW * C passes 2**31 at large batches
     c = tl.program_id(1) * CG + tl.arange(0, CG)
     dt = y_ptr.dtype.element_ty
     base = b * HW * C
