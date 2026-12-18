@@ -7,7 +7,8 @@ Turbo and Guidance models on NVIDIA Blackwell and newer cards. It loads the rele
 convert, export or build per card.
 
 **Status: pre-release (0.1.0.dev0).** The engine and its checks pass on seven Blackwell cards (compute capability
-10.0, 10.3 and 12.0). `generate.py` and the ComfyUI node pack do not use it yet.
+10.0, 10.3 and 12.0). The Solstice 62M `generate.py` uses it with `--engine flare`; the ComfyUI node pack does not
+use it yet.
 
 ## How fast
 
