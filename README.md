@@ -1,3 +1,5 @@
+<img src="images/logo.png" alt="Flare logo: a gold sun with a lightning bolt" width="128" align="right">
+
 # Solstice 62M Flare
 
 A faster sampler for the [Solstice 62M](https://huggingface.co/ThalisAI/solstice-62m-pixel-art) Turbo and Guidance
